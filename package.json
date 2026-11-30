@@ -1,6 +1,7 @@
 {
   "name": "nfsu2desktop",
   "productName": "Underground 2 Revived",
+  "desktopName": "com.glas.nfsu2desktop.desktop",
   "version": "1.1.5",
   "description": "Desktop client for Need for Speed: Underground 2 (nfsu2.xyz)",
   "main": "main.js",
@@ -22,7 +23,9 @@
     "build:win": "electron-builder --win --x64 --publish never",
     "build:win:arm64": "electron-builder --win --arm64 --config.nsis.oneClick=false --config.nsis.allowToChangeInstallationDirectory=true --publish never",
     "build:mac": "electron-builder --mac --publish never",
-    "build:linux": "electron-builder --linux --publish never"
+    "build:linux": "electron-builder --linux --publish never",
+    "build:flatpak": "electron-builder --linux flatpak --x64 --publish never",
+    "test:flatpak": "node scripts/validate-flatpak.mjs"
   },
   "keywords": [
     "electron",
@@ -79,6 +82,7 @@
       ],
       "icon": "icon.png",
       "category": "Game",
+      "syncDesktopName": true,
       "maintainer": "Glas <48269777+DJTOMATO@users.noreply.github.com>",
       "artifactName": "${productName}-${version}-linux-${arch}.${ext}"
     },
@@ -91,7 +95,34 @@
       "icon.ico",
       "icon.png",
       "icon.icns"
-    ]
+    ],
+    "flatpak": {
+      "runtime": "org.freedesktop.Platform",
+      "runtimeVersion": "25.08",
+      "sdk": "org.freedesktop.Sdk",
+      "base": "org.electronjs.Electron2.BaseApp",
+      "baseVersion": "25.08",
+      "branch": "stable",
+      "useWaylandFlags": false,
+      "executableArgs": [
+        "--ozone-platform=x11"
+      ],
+      "finishArgs": [
+        "--socket=x11",
+        "--share=ipc",
+        "--device=dri",
+        "--device=input",
+        "--filesystem=/run/udev:ro",
+        "--socket=pulseaudio",
+        "--share=network"
+      ],
+      "files": [
+        [
+          "flatpak/com.glas.nfsu2desktop.metainfo.xml",
+          "/share/metainfo/com.glas.nfsu2desktop.metainfo.xml"
+        ]
+      ]
+    }
   },
   "dependencies": {
     "discord-rpc": "^4.0.1"
