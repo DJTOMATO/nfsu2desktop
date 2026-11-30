@@ -103,6 +103,21 @@ npm run build:linux
 npm run build:mac
 ```
 
+## Building a Flatpak (Linux)
+
+The Flatpak target is opt-in; the existing AppImage and DEB builds are unchanged. Use an x86_64 Linux build environment with Node.js 22, npm, Flatpak and flatpak-builder installed. The build uses the Freedesktop 25.08 runtime and Electron base app.
+
+```bash
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user -y flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 org.electronjs.Electron2.BaseApp//25.08
+npm ci
+npm run build:flatpak
+flatpak install --user ./dist/*.flatpak
+flatpak run com.glas.nfsu2desktop
+```
+
+The package uses X11/XWayland to match the client's existing Linux Vulkan configuration and grants GPU, audio and network access without exposing the entire home directory. The Flatpak is experimental until validated on real Linux systems. On Flatpak 1.16 or newer, if a controller is not detected, test with `flatpak run --device=input com.glas.nfsu2desktop` (this exposes host input devices). Racing wheels, custom radio file access, Discord Rich Presence, GPU acceleration and persistent profiles require runtime testing. This target creates a local bundle; it is not a Flathub submission.
+
 ## Support & Donations
 
 If you find this client useful and want to support its ongoing development and maintenance, consider buying a coffee! Any support is greatly appreciated:
