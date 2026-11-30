@@ -34,7 +34,7 @@ Este cliente de escritorio empaqueta `nfsu2.xyz` en un entorno Electron limpio y
 
 ## Descarga e instalación
 
-Podés bajar el último instalador `Underground 2 Revived Setup.exe` directamente desde la [**página de Releases**](https://github.com/DJTOMATO/nfsu2desktop/releases).
+Podés bajar el último instalador `Underground 2 Revived Setup.exe` directamente desde la [**página de Releases**](https://github.com/DJTOMATO/nfsu2desktop/releases). Cuando una publicación incluya un paquete `.flatpak`, también se podrá instalar en Linux siguiendo las instrucciones de abajo. Por ahora el proyecto no se distribuye por Flathub.
 
 ## Qué trae configurado por dentro
 
@@ -52,7 +52,7 @@ Podés bajar el último instalador `Underground 2 Revived Setup.exe` directament
 
 | Componente | Mínimo | Recomendado (60 - 120 FPS Widescreen) |
 | :--- | :--- | :--- |
-| **Sistema Operativo** | Windows 10 (64 bits, 1909+) | Windows 10 / 11 (64 bits) |
+| **Sistema Operativo** | Windows 10 (64 bits, 1909+) o Linux con Flatpak | Windows 10 / 11 (64 bits); Bazzite, SteamOS, Fedora Silverblue/Kinoite |
 | **Procesador (CPU)** | 4 núcleos x86_64 | 6+ núcleos modernos (Ryzen 5 / Core i5 o superior) |
 | **Placa de video (GPU)** | Compatible con DirectX 12 / Vulkan y WebGPU | Placa dedicada NVIDIA (GTX 1060 / serie RTX) o AMD (RX 580 / RX 6000+) |
 | **Memoria RAM** | 4 GB | 8 GB o más |
@@ -73,12 +73,12 @@ Podés bajar el último instalador `Underground 2 Revived Setup.exe` directament
 
 ## Compilar desde el código fuente
 
-Necesitás tener instalado [Node.js](https://nodejs.org/) (recomendado v20 o superior) y npm.
+Necesitás tener instalado [Node.js](https://nodejs.org/) 22 y npm.
 
 ```bash
 git clone https://github.com/DJTOMATO/nfsu2desktop.git
 cd nfsu2desktop
-npm install
+npm ci
 ```
 
 Para abrir el cliente en modo desarrollo:
@@ -101,6 +101,81 @@ npm run build:linux
 
 # macOS (.dmg + .zip)
 npm run build:mac
+```
+
+## Flatpak para Linux
+
+El objetivo Flatpak es opcional; las compilaciones AppImage y DEB existentes no cambian. Es adecuado para distribuciones inmutables como Bazzite, SteamOS, Fedora Silverblue y Fedora Kinoite. El paquete es para x86_64 y usa Freedesktop Platform/SDK 25.08 y Electron2 BaseApp 25.08. Se requiere Flatpak 1.16 o posterior para el permiso de dispositivos de entrada; para compilar también se necesita Node.js 22, npm, flatpak-builder 1.4 o posterior, AppStream CLI y conexión a internet para instalar el runtime, SDK y base app.
+
+```bash
+flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+flatpak install --user -y flathub org.freedesktop.Platform//25.08 org.freedesktop.Sdk//25.08 org.electronjs.Electron2.BaseApp//25.08
+npm ci
+npm run test:flatpak
+npm run build:flatpak
+flatpak install --user ./dist/*.flatpak
+flatpak run com.glas.nfsu2desktop
+```
+
+### Solución de compilación en Fedora Distrobox sin privilegios
+
+En un Fedora Distrobox sin privilegios, `flatpak-builder` puede fallar con `fusermount3: failed to access mountpoint: Permission denied` o `Failure spawning rofiles-fuse`. Es una limitación de FUSE del contenedor de compilación. Electron Builder 26.15.3 no expone una opción `additionalArgs` para Flatpak Builder; se puede usar un wrapper temporal en el `PATH` para desactivar únicamente la optimización rofiles-fuse durante la compilación:
+
+```bash
+wrapper_dir="$(mktemp -d)"
+export FLATPAK_BUILDER_REAL="$(command -v flatpak-builder)"
+cleanup() {
+  rm -f -- "$wrapper_dir/flatpak-builder"
+  rmdir -- "$wrapper_dir"
+}
+trap cleanup EXIT
+cat > "$wrapper_dir/flatpak-builder" <<'SH'
+#!/usr/bin/env sh
+exec "$FLATPAK_BUILDER_REAL" --disable-rofiles-fuse "$@"
+SH
+chmod +x "$wrapper_dir/flatpak-builder"
+PATH="$wrapper_dir:$PATH" npm run build:flatpak
+```
+
+Esta alternativa sin privilegios puede requerir más tiempo y espacio de compilación. No modifica el sandbox de Zypak ni los permisos Flatpak de la aplicación. No desactives SELinux ni uses un contenedor privilegiado.
+
+El archivo `.flatpak` es un paquete individual, no incluye el runtime: durante la instalación Flatpak descarga desde Flathub el runtime 25.08 y la base app si todavía no están instalados. Después de instalarlo, se puede abrir desde el menú de aplicaciones o con `flatpak run com.glas.nfsu2desktop`. La configuración, partidas y caché se guardan en `~/.var/app/com.glas.nfsu2desktop/` y solo se eliminan si se solicita explícitamente borrar los datos.
+
+### Permisos del sandbox y compatibilidad
+
+La compatibilidad con mandos está habilitada de forma predeterminada; se requiere Flatpak 1.16 o posterior para `--device=input`. El acceso de solo lectura a `/run/udev` permite descubrir metadatos de los dispositivos sin otorgar permisos de escritura a udev ni acceso general a los archivos del host. La implementación actual también requiere acceso a los dispositivos de entrada sin procesar, por lo que la aplicación puede leer los eventos de entrada disponibles para el usuario. No deberían ser necesarios permisos manuales de Flatpak. La compatibilidad con volantes y Steam Input puede variar según el sistema y aún debe probarse.
+
+El paquete usa X11/XWayland, IPC compartido, gráficos DRI, acceso a dispositivos de entrada, metadatos de `/run/udev` en solo lectura, PulseAudio y red. El acceso a dispositivos de entrada expone sus eventos; el acceso a udev es de solo lectura y se limita a metadatos de dispositivos. Ninguno concede escritura en `/run/udev`, acceso irrestricto al sistema de archivos del host o del usuario, ni acceso directo a D-Bus. PulseAudio es necesario para el sonido y también puede exponer la captura del micrófono; Flatpak no ofrece un permiso de PulseAudio limitado solo a salida.
+
+La selección de archivos/carpetas para la radio personalizada debería usar el portal de documentos del escritorio, sin conceder acceso general a la carpeta Música. Depende del backend del portal y de que admita seleccionar carpetas. Si el portal no permite elegir una carpeta para la radio, se puede conceder acceso opcional de solo lectura a Música:
+
+```bash
+flatpak override --user --filesystem=xdg-music:ro com.glas.nfsu2desktop
+```
+
+Discord Rich Presence usa el socket IPC local de Discord. El sandbox predeterminado no permite acceder al socket de otra aplicación ni concede acceso general a D-Bus, por lo que Rich Presence podría no estar disponible en Flatpak. Esta limitación es intencional y evita ampliar permisos del host.
+
+### Solución de problemas y limitaciones
+
+- **Problemas de inicio o pantalla:** el lanzador Flatpak selecciona X11/XWayland automáticamente. Verificá que XWayland esté habilitado en el escritorio. No agregues `--no-sandbox`.
+- **No se detecta el mando o volante:** el paquete ya permite acceso a dispositivos de entrada y a los metadatos de udev en solo lectura; reiniciá la aplicación y confirmá que el sistema detecte el dispositivo. La compatibilidad con volantes y Steam Input todavía requiere pruebas.
+- **Aceleración gráfica:** el paquete solicita el dispositivo DRI genérico y no fija un fabricante de GPU. Los sistemas NVIDIA necesitan una extensión de controladores Flatpak compatible; los avisos de Mesa/Vulkan no necesariamente indican un fallo si el renderizado funciona.
+- **Estabilidad de WebGPU en NVIDIA:** se investiga una pérdida intermitente del dispositivo GPU; también se informó que el juego funcionó de forma estable después de reinstalar. Se sigue una [posible incidencia de la pila gráfica Linux/Chromium](https://forums.developer.nvidia.com/t/595-91-07-vkcreatesemaphore-vkgetsemaphorefdkhr-fail-with-vk-error-initialization-failed-in-chromes-sandboxed-gpu-process-webgpu/385466), pero no es un defecto confirmado de Flatpak. Continúan las pruebas prolongadas; no se recomienda aplicar soluciones gráficas especulativas.
+- **Radio personalizada:** el comportamiento del portal depende del escritorio. El permiso de solo lectura a Música indicado arriba es una alternativa más limitada que permitir acceso a todo el directorio personal.
+- **Discord Rich Presence:** puede no conectarse porque el socket IPC de Discord queda fuera del sandbox.
+- **Juego:** los controles de teclado, mando y volante, audio, pantalla completa, multijugador, persistencia de partidas y caché deben probarse en el sistema de destino. Los avisos no fatales de D-Bus, GTK, Mesa GBM o Vulkan no demuestran por sí solos un problema funcional.
+- **Distribución:** la compilación solo es para x86_64 y genera un paquete local. No se afirma disponibilidad en Flathub.
+
+Para desinstalar la aplicación y conservar los datos:
+
+```bash
+flatpak uninstall --user com.glas.nfsu2desktop
+```
+
+Para desinstalarla y borrar también partidas y caché:
+
+```bash
+flatpak uninstall --user --delete-data com.glas.nfsu2desktop
 ```
 
 ## Apoyo y donaciones
