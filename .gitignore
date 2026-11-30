@@ -2,4 +2,7 @@
 /node_modules
 /dist
 /release-*/
+/.flatpak-builder/
+*.flatpak
+npm-debug.log*
 

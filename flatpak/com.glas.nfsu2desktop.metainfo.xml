@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>com.glas.nfsu2desktop</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Underground 2 Revived</name>
+  <summary>Unofficial desktop client for Underground 2 Revived</summary>
+  <description>
+    <p>An unofficial community desktop client for Underground 2 Revived, a web-based game hosted at nfsu2.xyz.</p>
+    <p>This independent client is not affiliated with the game's creators or Electronic Arts. It streams game content from the upstream website and does not include game files.</p>
+  </description>
+  <launchable type="desktop-id">com.glas.nfsu2desktop.desktop</launchable>
+  <url type="homepage">https://github.com/DJTOMATO/nfsu2desktop</url>
+  <developer id="com.glas">
+    <name>Glas</name>
+  </developer>
+  <icon type="stock">com.glas.nfsu2desktop</icon>
+  <categories>
+    <category>Game</category>
+    <category>SportsGame</category>
+  </categories>
+</component>
